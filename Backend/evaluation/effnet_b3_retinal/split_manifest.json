@@ -1,0 +1,24 @@
+{
+  "split_seed": 42,
+  "train_count": 2963,
+  "validation_count": 635,
+  "test_count": 635,
+  "class_names": [
+    "cataract",
+    "diabetic_retinopathy",
+    "glaucoma",
+    "normal"
+  ],
+  "class_counts": {
+    "cataract": 1038,
+    "diabetic_retinopathy": 1098,
+    "glaucoma": 1007,
+    "normal": 1090
+  },
+  "class_weights": {
+    "cataract": 1.0203168044077136,
+    "diabetic_retinopathy": 0.9645182291666666,
+    "glaucoma": 1.050709219858156,
+    "normal": 0.9695680628272252
+  }
+}

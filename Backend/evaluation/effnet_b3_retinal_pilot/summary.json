@@ -1,0 +1,28 @@
+{
+  "image_size": [
+    224,
+    224
+  ],
+  "batch_size": 16,
+  "initial_epochs_max": 3,
+  "fine_tune_epochs_max": 2,
+  "samples_per_class": 100,
+  "seeds": [
+    42,
+    123,
+    2024,
+    7,
+    21
+  ],
+  "test_accuracy_percent_by_seed": {
+    "42": 58.3333,
+    "123": 63.3333,
+    "2024": 53.3333,
+    "7": 65.0,
+    "21": 70.0
+  },
+  "mean_test_accuracy_percent": 62.0,
+  "sample_sd_test_accuracy_percent": 6.3901,
+  "misclassification_count_across_runs": 114,
+  "evaluation": "fixed stratified 15% test split; split seed 42"
+}

@@ -1,0 +1,34 @@
+{
+  "class_names": [
+    "cataract",
+    "diabetic_retinopathy",
+    "glaucoma",
+    "normal"
+  ],
+  "matrix": [
+    [
+      14,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      3,
+      0,
+      12
+    ],
+    [
+      0,
+      0,
+      5,
+      10
+    ],
+    [
+      2,
+      0,
+      0,
+      13
+    ]
+  ]
+}

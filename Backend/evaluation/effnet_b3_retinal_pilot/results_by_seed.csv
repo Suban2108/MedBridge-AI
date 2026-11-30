@@ -1,0 +1,6 @@
+seed,test_accuracy_percent,test_correct,test_total,initial_best_epoch,fine_tune_best_epoch
+42,58.3333,35,60,3,2
+123,63.3333,38,60,3,2
+2024,53.3333,32,60,3,2
+7,65.0,39,60,3,2
+21,70.0,42,60,3,2

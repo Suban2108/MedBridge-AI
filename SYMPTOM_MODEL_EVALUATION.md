@@ -11,28 +11,38 @@ The results in this report are specifically for the Random Forest. The source co
 
 ## Walkthrough: what was evaluated
 
-The Random Forest implementation is fitted on import using the full recommendation CSV. The reported evaluation is a separate, reproducible **5-fold stratified cross-validation** of that model configuration:
+The Random Forest implementation is fitted on import using the full recommendation CSV. The evaluation reported here is a reproducible **five-run, 5-fold stratified cross-validation** of that model configuration:
 
 1. Read `Training.csv`; use all columns other than `prognosis` as symptom features and `prognosis` as the disease label.
 2. Fill missing feature values with `0`, cast the feature matrix to integers, and convert labels to strings with surrounding whitespace removed.
 3. There are 4,920 source rows, 132 symptom features, and 41 classes. The source has repeated rows: after removing exact duplicate feature-vector/label pairs, 304 distinct profiles remain.
 4. Deduplicate before splitting. This prevents identical copies of the same labeled profile from occurring in both the training and validation portions of a fold.
-5. Split the 304 profiles into five stratified folds (`shuffle=True`, `random_state=42`). Each profile is predicted once by a model fitted on the other four folds.
-6. Compute accuracy, per-class precision/recall/F1, and the confusion matrix from the out-of-fold predictions.
+5. Repeat five-fold stratified cross-validation for seeds `42`, `123`, `2024`, `7`, and `21`. For each run, the seed controls both fold shuffling and Random Forest construction; each profile is predicted once by a model fitted on the other four folds.
+6. Compute accuracy and macro/weighted precision, recall, and F1 from each run's out-of-fold predictions, then report the mean and sample standard deviation across the five runs.
 
 Approximate fold sizes are 243-244 training profiles and 60-61 validation profiles. There is **no separate final test set** in this experiment.
 
 ### Results on the repository dataset
 
-| Metric | Result |
+| Metric | Mean ± sample SD across seeds |
 |---|---:|
-| Accuracy | 100.00% (304/304) |
-| Macro precision | 100.00% |
-| Macro recall | 100.00% |
-| Macro F1-score | 100.00% |
-| Weighted precision | 100.00% |
-| Weighted recall | 100.00% |
-| Weighted F1-score | 100.00% |
+| Accuracy | 100.00% ± 0.00% |
+| Macro precision | 100.00% ± 0.00% |
+| Macro recall | 100.00% ± 0.00% |
+| Macro F1-score | 100.00% ± 0.00% |
+| Weighted precision | 100.00% ± 0.00% |
+| Weighted recall | 100.00% ± 0.00% |
+| Weighted F1-score | 100.00% ± 0.00% |
+
+| Seed (folds and forest) | Accuracy |
+|---:|---:|
+| 42 | 100.00% (304/304) |
+| 123 | 100.00% (304/304) |
+| 2024 | 100.00% (304/304) |
+| 7 | 100.00% (304/304) |
+| 21 | 100.00% (304/304) |
+
+The standard deviation is the sample SD (`ddof=1`). All five runs also produced 100.00% macro and weighted precision, recall, and F1. This repeated-CV result measures sensitivity to the selected random seeds on the same small dataset; it is not an independent test-set or clinical accuracy estimate.
 
 | Class (label as evaluated) | Support | Precision | Recall | F1-score |
 |---|---:|---:|---:|---:|
@@ -119,7 +129,7 @@ The settings below match the constructor in `Backend/features/ml_models.py`. Uns
 | `max_features` | `sqrt` | Features considered at each split |
 | `class_weight` | `balanced` | Inverse-frequency class weighting |
 | `bootstrap` | `True` | Bootstrap sample for each tree (default) |
-| `random_state` | 42 | Seed for reproducible tree construction |
+| `random_state` | 42 | Application model seed; the evaluation varied this with each listed seed |
 | `n_jobs` | -1 | Use available CPU workers |
 | `max_leaf_nodes` | `None` | No explicit leaf-count cap (default) |
 | `max_samples` | `None` | Use the full bootstrap sample size (default) |
@@ -156,7 +166,7 @@ where \(N_t\) is the parent sample count and \(N_L, N_R\) are the child counts. 
 - **Feature types:** cast to integers.
 - **Target labels:** converted to strings and trimmed with `.str.strip()`. This removes trailing spaces from labels such as `Diabetes ` and `Hypertension `; source spelling is otherwise retained.
 - **Evaluation deduplication:** exact duplicate rows across all 132 features plus the target are collapsed before cross-validation. This produces 304 unique profile/label pairs. It is done for evaluation only; the application loader fits on all 4,920 original rows.
-- **Cross-validation:** stratified five-fold CV, shuffled, seed 42. Every deduplicated profile appears once in a validation fold.
+- **Cross-validation:** stratified five-fold CV, shuffled; the five evaluation seeds control both the fold split and forest construction. Every deduplicated profile appears once in a validation fold per run.
 
 ### Runtime symptom input mapping
 
@@ -202,9 +212,10 @@ cd Backend
 python3 - <<'PY'
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+from sklearn.metrics import accuracy_score, precision_recall_fscore_support
 from sklearn.model_selection import StratifiedKFold, cross_val_predict
 
+seeds = [42, 123, 2024, 7, 21]
 df = pd.read_csv("data/recommendation/Training.csv")
 X = df.drop(columns="prognosis").fillna(0).astype(int)
 y = df["prognosis"].astype(str).str.strip()
@@ -216,26 +227,30 @@ profiles = profiles.drop_duplicates().reset_index(drop=True)
 y_eval = profiles.pop("__target__")
 X_eval = profiles
 
-model = RandomForestClassifier(
-    n_estimators=250,
-    max_depth=24,
-    min_samples_split=5,
-    min_samples_leaf=2,
-    max_features="sqrt",
-    class_weight="balanced",
-    random_state=42,
-    n_jobs=-1,
-)
-cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
-pred = cross_val_predict(model, X_eval, y_eval, cv=cv, n_jobs=1)
-labels = sorted(y_eval.unique())
-
-print("Rows:", len(df), "| distinct profiles:", len(X_eval), "| classes:", len(labels))
-print("Accuracy:", accuracy_score(y_eval, pred))
-print(classification_report(y_eval, pred, labels=labels, zero_division=0))
-print("Confusion matrix (rows=true, columns=predicted; labels sorted):")
-print(pd.DataFrame(confusion_matrix(y_eval, pred, labels=labels),
-                   index=labels, columns=labels).to_string())
+for seed in seeds:
+    model = RandomForestClassifier(
+        n_estimators=250,
+        max_depth=24,
+        min_samples_split=5,
+        min_samples_leaf=2,
+        max_features="sqrt",
+        class_weight="balanced",
+        random_state=seed,
+        n_jobs=-1,
+    )
+    cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=seed)
+    pred = cross_val_predict(model, X_eval, y_eval, cv=cv, n_jobs=1)
+    macro = precision_recall_fscore_support(
+        y_eval, pred, average="macro", zero_division=0
+    )
+    weighted = precision_recall_fscore_support(
+        y_eval, pred, average="weighted", zero_division=0
+    )
+    print(
+        f"seed={seed} accuracy={accuracy_score(y_eval, pred):.4%} "
+        f"macro(P/R/F1)={macro[0]:.4%}/{macro[1]:.4%}/{macro[2]:.4%} "
+        f"weighted(P/R/F1)={weighted[0]:.4%}/{weighted[1]:.4%}/{weighted[2]:.4%}"
+    )
 PY
 ```
 
@@ -306,7 +321,7 @@ Use the same evaluation split and metric definitions as the accompanying tables.
 - The Random Forest implementation, constructor parameters, input mapping, and CSV path.
 - The repository CSV dimensions (4,920 rows, 132 features, 41 labels).
 - The deduplicated evaluation size (304 unique feature-vector/label pairs).
-- The five-fold stratified cross-validation setup and resulting 100% metrics on those 304 profiles.
+- The five seeded five-fold stratified cross-validation runs and resulting 100% mean metrics (0% sample SD) on those 304 profiles.
 - The complete diagonal confusion matrix, class supports, and local hardware/software environment used for reproduction.
 
 ### Not established by this evaluation
@@ -319,9 +334,9 @@ Use the same evaluation split and metric definitions as the accompanying tables.
 
 ## Objective conclusion for a manuscript
 
-**Verified result:** Under five-fold stratified cross-validation after exact duplicate profile/label pairs were removed, the configured Random Forest achieved 100.00% accuracy and 100.00% macro and weighted precision, recall, and F1-score on 304 profiles from the repository recommendation dataset. The confusion matrix was diagonal.
+**Verified result:** Across five seeded five-fold stratified cross-validation runs after exact duplicate profile/label pairs were removed, the configured Random Forest achieved 100.00% mean accuracy (sample SD 0.00%) and 100.00% mean macro and weighted precision, recall, and F1-score (sample SD 0.00%) on 304 profiles from the repository recommendation dataset. All five seeds produced 304/304 correct predictions.
 
-**Limitations and assumptions:** This is a result on a small, structured dataset with only 304 distinct profiles and no independent final test set. It must not be presented as 100% real-world or clinical accuracy. The separate 90.90% result and its errors require the external labeled test samples and a documented evaluation protocol before they can be independently reported. Any benefit from adding or fusing other modalities remains future work until evaluated.
+**Limitations and assumptions:** These repeated runs vary the fold assignment and forest randomness, but reuse the same small, structured dataset with only 304 distinct profiles; they are not independent test sets. The result must not be presented as 100% real-world or clinical accuracy. The separate 90.90% result and its errors require the external labeled test samples and a documented evaluation protocol before they can be independently reported. Any benefit from adding or fusing other modalities remains future work until evaluated.
 
 ## Checklist against the requested manuscript items
 

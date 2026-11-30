@@ -135,22 +135,35 @@ The frontend calls the backend at `http://localhost:8000/api/v1/...` (hardcoded 
 #### Random Forest evaluation
 
 The Random Forest in `Backend/features/ml_models.py` was evaluated on
-`Backend/data/recommendation/Training.csv` using 5-fold stratified
-cross-validation (`random_state=42`). The CSV has 4,920 rows but only 304
-distinct symptom-profile/label pairs. Exact duplicate pairs were reduced to
-one example before splitting, preventing copies of the same profile from
-appearing in both training and validation folds. Scores below are therefore
-for 304 distinct profiles, not 4,920 independent cases.
+`Backend/data/recommendation/Training.csv` using five 5-fold stratified
+cross-validation runs. Each seed controls both fold shuffling and forest
+construction. The CSV has 4,920 rows but only 304 distinct symptom profile/
+label pairs. Exact duplicate pairs were reduced to one example before
+splitting, preventing copies of the same profile from appearing in both
+training and validation folds. Scores below are therefore for 304 distinct
+profiles, not 4,920 independent cases.
 
-| Metric | Score |
+| Seed | Accuracy |
+|---:|---:|
+| 42 | 100.00% (304/304) |
+| 123 | 100.00% (304/304) |
+| 2024 | 100.00% (304/304) |
+| 7 | 100.00% (304/304) |
+| 21 | 100.00% (304/304) |
+
+| Metric | Mean ± sample SD |
 |---|---:|
-| Accuracy | 100.00% (304/304) |
-| Macro precision | 100.00% |
-| Macro recall | 100.00% |
-| Macro F1-score | 100.00% |
-| Weighted precision | 100.00% |
-| Weighted recall | 100.00% |
-| Weighted F1-score | 100.00% |
+| Accuracy | 100.00% ± 0.00% |
+| Macro precision | 100.00% ± 0.00% |
+| Macro recall | 100.00% ± 0.00% |
+| Macro F1-score | 100.00% ± 0.00% |
+| Weighted precision | 100.00% ± 0.00% |
+| Weighted recall | 100.00% ± 0.00% |
+| Weighted F1-score | 100.00% ± 0.00% |
+
+All metrics were 100.00% in each run. These repeated seeds assess variation
+from random fold assignment and forest construction on this dataset; they are
+not an independent test set or an estimate of real-world/clinical accuracy.
 
 Per-class precision, recall, and F1-score are all 100.00%:
 
